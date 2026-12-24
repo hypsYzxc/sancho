@@ -36,6 +36,7 @@ input{display:block;width:100%;border:1px solid #ddd;border-radius:12px;padding:
 /* НАСТРОЙКИ: мастера, услуги, часы */
 var MASTERS=['Любой свободный мастер','Мастер 1','Мастер 2'];
 var SERVICES=['Мужская стрижка','Детская стрижка','Моделирование бороды','Стрижка и борода'];
+var EMAIL=''; /* сюда почту барбершопа */
 var OPEN=10,CLOSE=20,PHONE='+79962230805';
 var step='home',hist=[],master='',chosen=[],day='',time='',shift=0,name='',tel='';
 var app=document.getElementById('app');
@@ -80,15 +81,19 @@ function draw(){
  }else{
   p=bar('Ваши данные');row(p,chosen.join(', '),master+', '+day.split('-').reverse().join('.')+' в '+time,back,' ');
   var a=el('input','','',p),b=el('input','','',p);a.placeholder='Имя';a.value=name;b.placeholder='Телефон';b.type='tel';b.value=tel;a.oninput=function(){name=a.value};b.oninput=function(){tel=b.value};
-  var err=el('div','mid','Отправьте готовое сообщение. Запись действует после подтверждения.',p);
-  function send(sms){
+  var err=el('div','mid','Запись действует после подтверждения.',p);
+  var btn=el('button','btn','Записаться',p,function(){
    if(!name.trim()||tel.replace(/\D/g,'').length<10){err.textContent='Укажите имя и полный номер телефона.';return}
    var [h,mm]=time.split(':');if(past(day,h*60+ +mm)){time='';back();return}
-   var q=encodeURIComponent('Здравствуйте! Хочу записаться: '+chosen.join(', ')+'. Мастер: '+master+'. '+day.split('-').reverse().join('.')+' в '+time+'. Имя: '+name+', телефон: '+tel);
-   location.href=sms?'sms:'+PHONE+'?&body='+q:'https://t.me/'+PHONE+'?text='+q;
-  }
-  el('button','btn','Отправить в Telegram',p,function(){send(false)}).style.marginBottom='10px';
-  el('button','btn w','Отправить по SMS',p,function(){send(true)});
+   if(!EMAIL){err.textContent='Почта для заявок ещё не настроена. Позвоните: '+PHONE;return}
+   btn.disabled=true;err.textContent='Отправляем…';
+   fetch('https://formsubmit.co/ajax/'+EMAIL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({_subject:'Новая запись: '+day.split('-').reverse().join('.')+' в '+time,'Услуги':chosen.join(', '),'Мастер':master,'Дата':day.split('-').reverse().join('.'),'Время':time,'Имя':name,'Телефон':tel})})
+   .then(function(r){return r.json()}).then(function(j){
+    if(String(j.success)!=='true')throw 0;
+    err.textContent='Заявка отправлена. Мы позвоним, чтобы подтвердить запись.';btn.textContent='Отправлено';chosen=[];master=day=time='';hist=['home'];
+   }).catch(function(){btn.disabled=false;err.textContent='Не получилось отправить. Позвоните: '+PHONE});
+  });
  }
 }
 draw();
